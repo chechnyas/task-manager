@@ -941,7 +941,40 @@ button {
   margin-bottom: 16px;
   color: var(--accent);
 }
+.template-box {
+  margin-top: 18px;
+  padding: 16px;
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
 
+.template-head {
+  margin-bottom: 12px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.template-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.template-btn {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+  transition: 0.2s ease;
+}
+
+.template-btn:hover {
+  background: rgba(255, 255, 255, 0.05);
+  border-color: rgba(125, 226, 168, 0.24);
+}
 .legal-card {
   padding: 28px;
 }

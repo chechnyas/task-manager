@@ -205,7 +205,7 @@ function setLanguage(lang) {
 
 function createTask(title, day, priority) {
   return {
-    id: Date.now(),
+    id: Date.now() + Math.floor(Math.random() * 1000),
     title: title.trim(),
     day,
     priority,
@@ -213,6 +213,43 @@ function createTask(title, day, priority) {
     createdAt: new Date().toISOString(),
     completedAt: null
   };
+}
+
+function getTemplateTasks(templateKey) {
+  const templateMap = {
+    study: [
+      createTask(currentLanguage === "uk" ? "Повторити матеріал" : "Review study materials", "today", "high"),
+      createTask(currentLanguage === "uk" ? "Зробити практику" : "Do practice tasks", "today", "medium"),
+      createTask(currentLanguage === "uk" ? "Підготувати план на завтра" : "Prepare tomorrow's study plan", "tomorrow", "low")
+    ],
+    work: [
+      createTask(currentLanguage === "uk" ? "Перевірити головні задачі" : "Review main tasks", "today", "high"),
+      createTask(currentLanguage === "uk" ? "Виконати пріоритетну задачу" : "Complete priority task", "today", "high"),
+      createTask(currentLanguage === "uk" ? "Підготувати план на завтра" : "Prepare plan for tomorrow", "tomorrow", "medium")
+    ],
+    gym: [
+      createTask(currentLanguage === "uk" ? "Тренування" : "Workout session", "today", "high"),
+      createTask(currentLanguage === "uk" ? "Випити воду / відновлення" : "Hydration / recovery", "today", "medium"),
+      createTask(currentLanguage === "uk" ? "Підготувати форму / план" : "Prepare gear / routine", "tomorrow", "low")
+    ],
+    personal: [
+      createTask(currentLanguage === "uk" ? "Купити важливе" : "Buy important things", "today", "medium"),
+      createTask(currentLanguage === "uk" ? "Особиста справа" : "Personal errand", "today", "high"),
+      createTask(currentLanguage === "uk" ? "Спланувати завтра" : "Plan tomorrow", "tomorrow", "low")
+    ]
+  };
+
+  return templateMap[templateKey] || [];
+}
+
+async function applyTemplate(templateKey) {
+  const templateTasks = getTemplateTasks(templateKey);
+
+  if (!templateTasks.length) return;
+
+  tasks = [...templateTasks, ...tasks];
+  await saveTasks();
+  renderAll();
 }
 
 async function addTask(event) {
@@ -776,6 +813,13 @@ function initEvents() {
 
   languageSelect.addEventListener("change", (event) => {
     setLanguage(event.target.value);
+  });
+
+  document.querySelectorAll(".template-btn").forEach((button) => {
+    button.addEventListener("click", async (event) => {
+      const templateKey = event.currentTarget.dataset.template;
+      await applyTemplate(templateKey);
+    });
   });
 
   closeEditModalBtn.addEventListener("click", closeEditModal);
