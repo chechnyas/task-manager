@@ -4,7 +4,8 @@ export const translations = {
     languageLabel: "Мова",
     heroBadge: "Темний smart planner",
     heroTitle: "Твій день під контролем — без хаосу і перевантаження",
-    heroDescription: "Створюй задачі, слідкуй за прогресом, підтримуй streak і входь у свій акаунт, щоб згодом зберігати все в хмарі.",
+    heroDescription:
+      "Створюй задачі, слідкуй за прогресом, підтримуй streak і входь у свій акаунт, щоб згодом зберігати все в хмарі.",
     startNow: "Почати зараз",
     analyticsBtn: "Аналітика",
     signInGoogleBtn: "Увійти через Google",
@@ -77,14 +78,19 @@ export const translations = {
     monthWeek3: "3 тиж",
     monthWeek4: "4 тиж",
     completedTasksText: "виконано",
-    noDoneText: "Немає"
+    noDoneText: "Немає",
+    syncPromoTitle: "Синхронізуй задачі між пристроями",
+    syncPromoText:
+      "Увійди, щоб зберігати задачі в хмарі, відкривати їх на інших пристроях і не втрачати важливе."
   },
+
   en: {
     brandSub: "Plan your day. Keep moving forward.",
     languageLabel: "Language",
     heroBadge: "Dark smart planner",
     heroTitle: "Your day under control — without chaos and overload",
-    heroDescription: "Create tasks, track progress, keep your streak, and sign into your account so everything can later be saved to the cloud.",
+    heroDescription:
+      "Create tasks, track progress, keep your streak, and sign into your account so everything can later be saved to the cloud.",
     startNow: "Start now",
     analyticsBtn: "Analytics",
     signInGoogleBtn: "Sign in with Google",
@@ -157,6 +163,9 @@ export const translations = {
     monthWeek3: "Week 3",
     monthWeek4: "Week 4",
     completedTasksText: "done",
-    noDoneText: "None"
+    noDoneText: "None",
+    syncPromoTitle: "Sync tasks across your devices",
+    syncPromoText:
+      "Sign in to save tasks in the cloud, access them on other devices, and never lose important things."
   }
 };

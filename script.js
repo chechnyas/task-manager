@@ -99,6 +99,10 @@ function normalizeTasks(rawTasks) {
 
 tasks = normalizeTasks(tasks);
 
+function t(key) {
+  return translations[currentLanguage]?.[key] || key;
+}
+
 function getUserTasksDocRef(userId) {
   if (!db || !userId) return null;
   return doc(db, "users", userId, "data", "tasks");
@@ -111,18 +115,13 @@ async function loadTasksFromCloud(userId) {
     const ref = getUserTasksDocRef(userId);
     if (!ref) return null;
 
-    console.log("Loading tasks from cloud for user:", userId);
-
     const snapshot = await getDoc(ref);
 
     if (!snapshot.exists()) {
-      console.log("No cloud tasks document yet.");
       return [];
     }
 
     const data = snapshot.data();
-    console.log("Cloud tasks loaded:", data);
-
     return Array.isArray(data.tasks) ? normalizeTasks(data.tasks) : [];
   } catch (error) {
     console.error("Cloud load error:", error);
@@ -132,19 +131,12 @@ async function loadTasksFromCloud(userId) {
 
 async function saveTasksToCloud() {
   if (!isFirebaseConfigured || !db || !currentUser?.uid) {
-    console.log("Cloud save skipped:", {
-      isFirebaseConfigured,
-      hasDb: !!db,
-      currentUser: currentUser?.uid || null
-    });
     return false;
   }
 
   try {
     const ref = getUserTasksDocRef(currentUser.uid);
     if (!ref) return false;
-
-    console.log("Saving tasks to cloud:", tasks);
 
     await setDoc(
       ref,
@@ -157,7 +149,6 @@ async function saveTasksToCloud() {
       { merge: true }
     );
 
-    console.log("Cloud save success");
     return true;
   } catch (error) {
     console.error("Cloud save error:", error);
@@ -174,8 +165,21 @@ async function saveTasks() {
   }
 }
 
-function t(key) {
-  return translations[currentLanguage]?.[key] || key;
+function updateSyncPromo() {
+  const promo = document.getElementById("syncPromo");
+  const title = document.getElementById("syncPromoTitle");
+  const text = document.getElementById("syncPromoText");
+
+  if (!promo || !title || !text) return;
+
+  if (currentUser) {
+    promo.classList.add("hidden");
+    return;
+  }
+
+  title.textContent = t("syncPromoTitle");
+  text.textContent = t("syncPromoText");
+  promo.classList.remove("hidden");
 }
 
 function setLanguage(lang) {
@@ -195,6 +199,7 @@ function setLanguage(lang) {
     taskInput.placeholder = t("placeholderTask");
   }
 
+  updateSyncPromo();
   renderAll();
 }
 
@@ -722,11 +727,14 @@ function updateAuthUI(user) {
     userAvatar.removeAttribute("src");
     userAvatar.alt = "User avatar";
   }
+
+  updateSyncPromo();
 }
 
 function initAuth() {
   if (!isFirebaseConfigured || !auth) {
     console.log("Firebase not configured yet. Auth disabled.");
+    updateSyncPromo();
     return;
   }
 
@@ -734,19 +742,14 @@ function initAuth() {
     updateAuthUI(user);
 
     if (user) {
-      console.log("Auth user:", user.uid, user.email);
-
       const cloudTasks = await loadTasksFromCloud(user.uid);
 
       if (cloudTasks && cloudTasks.length > 0) {
         tasks = cloudTasks;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-        console.log("Using cloud tasks");
       } else if (tasks.length > 0) {
-        console.log("No cloud tasks. Uploading local tasks...");
         await saveTasksToCloud();
       } else {
-        console.log("No local tasks and no cloud tasks yet. Creating empty cloud doc...");
         await saveTasksToCloud();
       }
 
@@ -810,6 +813,7 @@ function init() {
   initCookieBanner();
   initAuth();
   setLanguage(currentLanguage);
+  updateSyncPromo();
   renderAll();
 }
 

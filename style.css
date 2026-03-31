@@ -79,6 +79,10 @@ button {
   cursor: pointer;
 }
 
+.hidden {
+  display: none !important;
+}
+
 .page-shell {
   position: relative;
   z-index: 1;
@@ -147,6 +151,14 @@ button {
   align-items: center;
 }
 
+.top-controls-wide {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .lang-switch,
 .compact-control {
   display: flex;
@@ -171,6 +183,86 @@ button {
   padding: 12px 14px;
   outline: none;
   min-height: 46px;
+}
+
+.auth-box {
+  display: flex;
+  align-items: center;
+}
+
+.auth-guest,
+.auth-user {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.auth-btn {
+  min-width: 160px;
+}
+
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  max-width: 240px;
+}
+
+.user-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+.user-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.user-meta strong {
+  font-size: 0.9rem;
+  line-height: 1.1;
+}
+
+.user-meta span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sync-promo {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 1.4;
+  opacity: 0.9;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  max-width: 320px;
+}
+
+.sync-promo-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.sync-promo-text {
+  font-size: 12px;
+  opacity: 0.85;
+  color: var(--muted);
 }
 
 .hero-content {
@@ -640,29 +732,7 @@ button {
   align-items: end;
   overflow: hidden;
 }
-#userAvatar {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  object-fit: cover;
-  opacity: 0.85;
-}
 
-#userView {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-#userName {
-  font-size: 14px;
-  font-weight: 500;
-}
-
-#userEmail {
-  font-size: 11px;
-  opacity: 0.6;
-}
 .bar-fill {
   width: 100%;
   border-radius: 14px;
@@ -699,6 +769,14 @@ button {
   color: var(--text);
 }
 
+.support-btn {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
 .cookie-banner {
   position: fixed;
   left: 16px;
@@ -732,10 +810,6 @@ button {
 .cookie-link {
   color: var(--accent);
   font-weight: 700;
-}
-
-.hidden {
-  display: none !important;
 }
 
 .modal {
@@ -888,7 +962,6 @@ button {
   line-height: 1.7;
 }
 
-
 @keyframes taskGlow {
   0% {
     transform: translateX(-100%);
@@ -988,6 +1061,17 @@ button {
     width: 160px;
     height: 160px;
   }
+
+  .top-controls-wide,
+  .auth-user,
+  .auth-guest {
+    width: 100%;
+  }
+
+  .auth-btn,
+  .user-chip {
+    width: 100%;
+  }
 }
 
 @media (max-width: 460px) {
@@ -1020,86 +1104,4 @@ button {
     width: 100%;
     justify-content: center;
   }
-  .top-controls-wide {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.auth-box {
-  display: flex;
-  align-items: center;
-}
-
-.auth-guest,
-.auth-user {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.auth-btn {
-  min-width: 160px;
-}
-
-.user-chip {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-radius: 14px;
-  border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.03);
-  max-width: 240px;
-}
-
-.user-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  object-fit: cover;
-  border: 1px solid var(--border);
-  flex-shrink: 0;
-}
-
-.user-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-
-.user-meta strong {
-  font-size: 0.9rem;
-  line-height: 1.1;
-}
-
-.user-meta span {
-  color: var(--muted);
-  font-size: 0.75rem;
-  line-height: 1.1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.user-meta span {
-  color: var(--muted);
-  font-size: 0.86rem;
-}
-
-@media (max-width: 720px) {
-  .top-controls-wide,
-  .auth-user,
-  .auth-guest {
-    width: 100%;
-  }
-
-  .auth-btn,
-  .user-chip {
-    width: 100%;
-  }
-}
 }
