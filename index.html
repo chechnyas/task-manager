@@ -2,125 +2,357 @@
 <html lang="uk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
-  <title>Task Manager</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KiperFlow — Smart planner</title>
+  <meta
+    name="description"
+    content="KiperFlow — stylish planner with Google sign-in, task tracking, charts, and bilingual support."
+  />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="page">
-    <header class="header">
-      <h1>Task Manager</h1>
-      <p>Плануй задачі на сьогодні і завтра</p>
-    </header>
+  <div class="bg-orb bg-orb-1"></div>
+  <div class="bg-orb bg-orb-2"></div>
 
-    <main class="layout">
-      <section id="tasksSection" class="tasks-section mobile-screen active-screen">
-        <div class="add-box">
-          <input type="text" id="taskInput" placeholder="Введи нову задачу..." />
-
-          <select id="taskDaySelect" class="day-select">
-            <option value="today">На сьогодні</option>
-            <option value="tomorrow">На завтра</option>
-          </select>
-
-          <button id="addTaskBtn">Додати</button>
-        </div>
-
-        <div class="top-row">
-          <div class="day-filters">
-            <button class="day-filter-btn active" data-day-filter="all">Усі дні</button>
-            <button class="day-filter-btn" data-day-filter="today">Сьогодні</button>
-            <button class="day-filter-btn" data-day-filter="tomorrow">Завтра</button>
-          </div>
-
-          <div class="filters">
-            <button class="filter-btn active" data-filter="all">Усі</button>
-            <button class="filter-btn" data-filter="done">Виконано</button>
-            <button class="filter-btn" data-filter="progress">В процесі</button>
-            <button class="filter-btn" data-filter="notdone">Не виконано</button>
+  <div class="page-shell">
+    <header class="hero">
+      <div class="hero-topbar">
+        <div class="brand-wrap">
+          <div class="brand-mark">K</div>
+          <div>
+            <h1 class="brand-name">KiperFlow</h1>
+            <p class="brand-sub" data-i18n="brandSub">Плануй день. Рухайся вперед.</p>
           </div>
         </div>
 
-        <div id="taskList" class="task-list"></div>
-      </section>
+        <div class="top-controls top-controls-wide">
+          <label class="lang-switch">
+            <span data-i18n="languageLabel">Мова</span>
+            <select id="languageSelect" aria-label="Language selector">
+              <option value="uk">Українська</option>
+              <option value="en">English</option>
+            </select>
+          </label>
 
-      <section id="chartsSection" class="chart-section mobile-screen">
-        <div class="chart-top">
-          <h2>Статистика</h2>
+          <div class="auth-box" id="authBox">
+            <div id="guestView" class="auth-guest">
+              <button id="googleSignInBtn" class="primary-btn auth-btn" data-i18n="signInGoogleBtn">
+                Увійти через Google
+              </button>
+            </div>
 
-          <div class="chart-tabs">
-            <button class="tab-btn active" data-chart="today">Сьогодні</button>
-            <button class="tab-btn" data-chart="tomorrow">Завтра</button>
-            <button class="tab-btn" data-chart="week">Тиждень</button>
-          </div>
-        </div>
-
-        <div class="chart-card">
-          <div id="donutChartBox" class="chart-box">
-            <div class="donut-wrap">
-              <div id="donutChart" class="donut-chart">
-                <div class="donut-center">
-                  <strong id="chartPercent">0%</strong>
-                  <span id="chartCenterLabel">сьогодні</span>
+            <div id="userView" class="auth-user hidden">
+              <div class="user-chip">
+                <img id="userAvatar" class="user-avatar" alt="User avatar" />
+                <div class="user-meta">
+                  <strong id="userName">User</strong>
+                  <span id="userEmail">user@email.com</span>
                 </div>
               </div>
+              <button id="signOutBtn" class="ghost-btn auth-btn" data-i18n="signOutBtn">
+                Вийти
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hero-content">
+        <div class="hero-text">
+          <span class="hero-badge" data-i18n="heroBadge">Темний smart planner</span>
+          <h2 data-i18n="heroTitle">Твій день під контролем — без хаосу і перевантаження</h2>
+          <p data-i18n="heroDescription">
+            Створюй задачі, слідкуй за прогресом, підтримуй streak і входь у свій акаунт, щоб згодом зберігати все в хмарі.
+          </p>
+
+          <div class="hero-actions">
+            <a href="#planner" class="primary-btn" data-i18n="startNow">Почати зараз</a>
+            <a href="#analytics" class="ghost-btn" data-i18n="analyticsBtn">Аналітика</a>
+          </div>
+        </div>
+
+        <div class="hero-card hero-stats-card">
+          <div class="mini-stat">
+            <span data-i18n="heroCardLabel1">Виконано сьогодні</span>
+            <strong id="heroDoneToday">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span data-i18n="heroCardLabel2">Активних задач</span>
+            <strong id="heroActiveTasks">0</strong>
+          </div>
+          <div class="mini-stat streak-stat clickable-stat" id="openCalendarBtn" role="button" tabindex="0">
+            <span data-i18n="heroCardLabel4">Streak</span>
+            <strong id="heroStreak">0</strong>
+          </div>
+          <div class="mini-stat">
+            <span data-i18n="heroCardLabel3">Прогрес дня</span>
+            <strong id="heroProgressPercent">0%</strong>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <section class="info-grid">
+        <article class="info-card">
+          <h3 data-i18n="featureTitle1">Швидке додавання</h3>
+          <p data-i18n="featureText1">Додавай задачі за секунди і розподіляй їх на сьогодні або завтра.</p>
+        </article>
+
+        <article class="info-card">
+          <h3 data-i18n="featureTitle2">Зручні статуси</h3>
+          <p data-i18n="featureText2">Кожну задачу можна позначити як нову, в процесі або виконану.</p>
+        </article>
+
+        <article class="info-card">
+          <h3 data-i18n="featureTitle3">Видимий результат</h3>
+          <p data-i18n="featureText3">Слідкуй за progress, streak і статистикою, щоб бачити рух вперед.</p>
+        </article>
+      </section>
+
+      <section class="planner-section" id="planner">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker" data-i18n="plannerKicker">Планер</p>
+            <h2 data-i18n="plannerTitle">Керуй задачами красиво і без зайвого шуму</h2>
+          </div>
+        </div>
+
+        <div class="planner-grid">
+          <aside class="panel input-panel">
+            <h3 data-i18n="addTaskTitle">Додати задачу</h3>
+
+            <form id="taskForm" class="task-form">
+              <label>
+                <span data-i18n="taskNameLabel">Назва задачі</span>
+                <input
+                  type="text"
+                  id="taskInput"
+                  placeholder="Наприклад: тренування о 18:00"
+                  required
+                />
+              </label>
+
+              <div class="form-two-cols">
+                <label>
+                  <span data-i18n="dayLabel">Коли</span>
+                  <select id="daySelect">
+                    <option value="today" data-i18n="today">Сьогодні</option>
+                    <option value="tomorrow" data-i18n="tomorrow">Завтра</option>
+                  </select>
+                </label>
+
+                <label>
+                  <span data-i18n="priorityLabel">Пріоритет</span>
+                  <select id="prioritySelect">
+                    <option value="low" data-i18n="priorityLow">Низький</option>
+                    <option value="medium" data-i18n="priorityMedium">Середній</option>
+                    <option value="high" data-i18n="priorityHigh">Високий</option>
+                  </select>
+                </label>
+              </div>
+
+              <button type="submit" class="primary-btn full-btn" data-i18n="addTaskBtn">
+                Додати задачу
+              </button>
+            </form>
+
+            <div class="progress-box">
+              <div class="progress-head">
+                <span data-i18n="dailyProgress">Прогрес дня</span>
+                <strong id="progressText">0%</strong>
+              </div>
+              <div class="progress-bar">
+                <div id="progressFill" class="progress-fill"></div>
+              </div>
             </div>
 
-            <div class="legend">
-              <div class="legend-item">
-                <span class="legend-color done-color"></span>
-                <span>Виконано</span>
-                <strong id="doneCount">0</strong>
+            <div class="quick-stats-grid">
+              <div class="small-stat-card">
+                <span data-i18n="todayShort">Сьогодні</span>
+                <strong id="todayCount">0</strong>
               </div>
-
-              <div class="legend-item">
-                <span class="legend-color progress-color"></span>
-                <span>В процесі</span>
-                <strong id="progressCount">0</strong>
+              <div class="small-stat-card">
+                <span data-i18n="tomorrowShort">Завтра</span>
+                <strong id="tomorrowCount">0</strong>
               </div>
+            </div>
+          </aside>
 
-              <div class="legend-item">
-                <span class="legend-color notdone-color"></span>
-                <span>Не виконано</span>
-                <strong id="notDoneCount">0</strong>
+          <section class="panel tasks-panel">
+            <div class="tasks-toolbar">
+              <h3 data-i18n="yourTasksTitle">Твої задачі</h3>
+
+              <div class="toolbar-controls">
+                <label class="compact-control">
+                  <span data-i18n="showLabel">Показати</span>
+                  <select id="filterSelect">
+                    <option value="all" data-i18n="all">Усі</option>
+                    <option value="today" data-i18n="today">Сьогодні</option>
+                    <option value="tomorrow" data-i18n="tomorrow">Завтра</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <ul id="taskList" class="task-list"></ul>
+
+            <div id="emptyState" class="empty-state">
+              <p data-i18n="emptyState">Поки що задач немає. Додай першу.</p>
+            </div>
+          </section>
+        </div>
+      </section>
+
+      <section class="analytics-section" id="analytics">
+        <div class="section-head">
+          <div>
+            <p class="section-kicker" data-i18n="analyticsKicker">Аналітика</p>
+            <h2 data-i18n="analyticsTitle">Дивись прогрес не тільки списком, а й візуально</h2>
+          </div>
+        </div>
+
+        <div class="analytics-grid">
+          <div class="panel chart-panel">
+            <div class="chart-head">
+              <h3 data-i18n="todayDonutTitle">Сьогодні</h3>
+              <span id="todayDonutLabel" class="chart-label">0%</span>
+            </div>
+            <div class="donut-wrap">
+              <svg viewBox="0 0 120 120" class="donut-chart">
+                <circle class="donut-bg" cx="60" cy="60" r="46"></circle>
+                <circle id="todayDonutProgress" class="donut-progress" cx="60" cy="60" r="46"></circle>
+              </svg>
+              <div class="donut-center">
+                <strong id="todayDonutCenter">0%</strong>
               </div>
             </div>
           </div>
 
-          <div id="barChartBox" class="chart-box hidden">
-            <div id="barChart" class="bar-chart"></div>
+          <div class="panel chart-panel">
+            <div class="chart-head">
+              <h3 data-i18n="tomorrowDonutTitle">Завтра</h3>
+              <span id="tomorrowDonutLabel" class="chart-label">0%</span>
+            </div>
+            <div class="donut-wrap">
+              <svg viewBox="0 0 120 120" class="donut-chart">
+                <circle class="donut-bg" cx="60" cy="60" r="46"></circle>
+                <circle id="tomorrowDonutProgress" class="donut-progress secondary" cx="60" cy="60" r="46"></circle>
+              </svg>
+              <div class="donut-center">
+                <strong id="tomorrowDonutCenter">0%</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel bars-panel">
+            <div class="chart-head">
+              <h3 data-i18n="weekChartTitle">Тиждень</h3>
+            </div>
+            <div id="weekBars" class="bars-chart"></div>
+          </div>
+
+          <div class="panel bars-panel">
+            <div class="chart-head">
+              <h3 data-i18n="monthChartTitle">Місяць</h3>
+            </div>
+            <div id="monthBars" class="bars-chart month-bars"></div>
           </div>
         </div>
       </section>
     </main>
 
-    <a
-      class="insta-link"
-      href="https://www.instagram.com/kiper.intt/"
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      chechnya.intt
-    </a>
+    <footer class="site-footer">
+      <div class="footer-links">
+        <a href="privacy.html" data-i18n="privacyLink">Політика конфіденційності</a>
+        <a href="terms.html" data-i18n="termsLink">Умови використання</a>
+      </div>
+      <p data-i18n="footerText">KiperFlow — simple planning with focus.</p>
+    </footer>
   </div>
 
-  <div id="toast" class="toast">
-    <strong>Красавчик 🔥</strong>
-    <p>Усі задачі за сьогодні виконані. Так тримати!</p>
+  <div id="cookieBanner" class="cookie-banner hidden">
+    <p data-i18n="cookieText">
+      Ми використовуємо cookies та локальне збереження даних, щоб покращити роботу сайту.
+    </p>
+    <div class="cookie-actions">
+      <a href="privacy.html" class="cookie-link" data-i18n="learnMore">Детальніше</a>
+      <button id="acceptCookiesBtn" class="primary-btn small-btn" data-i18n="acceptBtn">
+        Добре
+      </button>
+    </div>
   </div>
 
-  <nav class="bottom-nav">
-    <button class="bottom-nav-btn active" data-screen="tasks">
-      <span>📝</span>
-      <span>Задачі</span>
-    </button>
+  <div id="editModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-modal="true"></div>
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 data-i18n="editTaskTitle">Редагувати задачу</h3>
+        <button class="icon-btn" id="closeEditModalBtn" aria-label="Close">×</button>
+      </div>
 
-    <button class="bottom-nav-btn" data-screen="charts">
-      <span>📊</span>
-      <span>Графіки</span>
-    </button>
-  </nav>
+      <form id="editTaskForm" class="task-form">
+        <label>
+          <span data-i18n="taskNameLabel">Назва задачі</span>
+          <input type="text" id="editTaskInput" required />
+        </label>
 
-  <script src="script.js"></script>
+        <div class="form-two-cols">
+          <label>
+            <span data-i18n="dayLabel">Коли</span>
+            <select id="editDaySelect">
+              <option value="today" data-i18n="today">Сьогодні</option>
+              <option value="tomorrow" data-i18n="tomorrow">Завтра</option>
+            </select>
+          </label>
+
+          <label>
+            <span data-i18n="priorityLabel">Пріоритет</span>
+            <select id="editPrioritySelect">
+              <option value="low" data-i18n="priorityLow">Низький</option>
+              <option value="medium" data-i18n="priorityMedium">Середній</option>
+              <option value="high" data-i18n="priorityHigh">Високий</option>
+            </select>
+          </label>
+        </div>
+
+        <button type="submit" class="primary-btn full-btn" data-i18n="saveChangesBtn">
+          Зберегти зміни
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="calendarModal" class="modal hidden">
+    <div class="modal-backdrop" data-close-calendar="true"></div>
+    <div class="modal-card calendar-modal-card">
+      <div class="modal-head">
+        <h3 data-i18n="calendarModalTitle">Streak і календар активності</h3>
+        <button class="icon-btn" id="closeCalendarModalBtn" aria-label="Close">×</button>
+      </div>
+
+      <div class="calendar-summary">
+        <div class="calendar-stat">
+          <span data-i18n="currentStreakLabel">Поточний streak</span>
+          <strong id="calendarCurrentStreak">0</strong>
+        </div>
+        <div class="calendar-stat">
+          <span data-i18n="bestStreakLabel">Найкращий streak</span>
+          <strong id="calendarBestStreak">0</strong>
+        </div>
+        <div class="calendar-stat">
+          <span data-i18n="activeDaysLabel">Активних днів</span>
+          <strong id="calendarActiveDays">0</strong>
+        </div>
+      </div>
+
+      <div id="calendarGrid" class="calendar-grid"></div>
+      <p class="calendar-hint" data-i18n="calendarHint">
+        Кожна клітинка показує, скільки задач було завершено в конкретний день.
+      </p>
+    </div>
+  </div>
+
+  <script type="module" src="script.js"></script>
 </body>
 </html>

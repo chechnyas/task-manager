@@ -1,568 +1,816 @@
-const TASKS_KEY = "taskManager_tasks_v2";
-const HISTORY_KEY = "taskManager_history_v2";
+import { translations } from "./translations.js";
+import {
+  auth,
+  provider,
+  db,
+  isFirebaseConfigured
+} from "./firebase-config.js";
 
+import {
+  signInWithPopup,
+  signOut,
+  onAuthStateChanged
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+
+import {
+  doc,
+  getDoc,
+  setDoc
+} from "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+const STORAGE_KEY = "kiperflow_tasks_v3";
+const LANGUAGE_KEY = "kiperflow_language";
+const COOKIE_KEY = "kiperflow_cookie_accepted";
+
+const taskForm = document.getElementById("taskForm");
 const taskInput = document.getElementById("taskInput");
-const taskDaySelect = document.getElementById("taskDaySelect");
-const addTaskBtn = document.getElementById("addTaskBtn");
+const daySelect = document.getElementById("daySelect");
+const prioritySelect = document.getElementById("prioritySelect");
+const filterSelect = document.getElementById("filterSelect");
+const languageSelect = document.getElementById("languageSelect");
 const taskList = document.getElementById("taskList");
+const emptyState = document.getElementById("emptyState");
+const progressFill = document.getElementById("progressFill");
+const progressText = document.getElementById("progressText");
+const cookieBanner = document.getElementById("cookieBanner");
+const acceptCookiesBtn = document.getElementById("acceptCookiesBtn");
 
-const filterButtons = document.querySelectorAll(".filter-btn");
-const dayFilterButtons = document.querySelectorAll(".day-filter-btn");
-const tabButtons = document.querySelectorAll(".tab-btn");
-const bottomNavButtons = document.querySelectorAll(".bottom-nav-btn");
+const heroDoneToday = document.getElementById("heroDoneToday");
+const heroActiveTasks = document.getElementById("heroActiveTasks");
+const heroProgressPercent = document.getElementById("heroProgressPercent");
+const heroStreak = document.getElementById("heroStreak");
 
-const tasksSection = document.getElementById("tasksSection");
-const chartsSection = document.getElementById("chartsSection");
+const todayCount = document.getElementById("todayCount");
+const tomorrowCount = document.getElementById("tomorrowCount");
 
-const donutChartBox = document.getElementById("donutChartBox");
-const barChartBox = document.getElementById("barChartBox");
-const donutChart = document.getElementById("donutChart");
-const barChart = document.getElementById("barChart");
+const todayDonutProgress = document.getElementById("todayDonutProgress");
+const tomorrowDonutProgress = document.getElementById("tomorrowDonutProgress");
+const todayDonutCenter = document.getElementById("todayDonutCenter");
+const tomorrowDonutCenter = document.getElementById("tomorrowDonutCenter");
+const todayDonutLabel = document.getElementById("todayDonutLabel");
+const tomorrowDonutLabel = document.getElementById("tomorrowDonutLabel");
 
-const doneCount = document.getElementById("doneCount");
-const progressCount = document.getElementById("progressCount");
-const notDoneCount = document.getElementById("notDoneCount");
-const chartPercent = document.getElementById("chartPercent");
-const chartCenterLabel = document.getElementById("chartCenterLabel");
+const weekBars = document.getElementById("weekBars");
+const monthBars = document.getElementById("monthBars");
 
-const toast = document.getElementById("toast");
+const editModal = document.getElementById("editModal");
+const editTaskForm = document.getElementById("editTaskForm");
+const editTaskInput = document.getElementById("editTaskInput");
+const editDaySelect = document.getElementById("editDaySelect");
+const editPrioritySelect = document.getElementById("editPrioritySelect");
+const closeEditModalBtn = document.getElementById("closeEditModalBtn");
 
-let currentChart = "today";
-let currentFilter = "all";
-let currentDayFilter = "all";
-let toastTimeout = null;
+const calendarModal = document.getElementById("calendarModal");
+const openCalendarBtn = document.getElementById("openCalendarBtn");
+const closeCalendarModalBtn = document.getElementById("closeCalendarModalBtn");
+const calendarGrid = document.getElementById("calendarGrid");
+const calendarCurrentStreak = document.getElementById("calendarCurrentStreak");
+const calendarBestStreak = document.getElementById("calendarBestStreak");
+const calendarActiveDays = document.getElementById("calendarActiveDays");
 
-let tasks = JSON.parse(localStorage.getItem(TASKS_KEY)) || [];
-let historyData = JSON.parse(localStorage.getItem(HISTORY_KEY)) || {};
+const googleSignInBtn = document.getElementById("googleSignInBtn");
+const signOutBtn = document.getElementById("signOutBtn");
+const guestView = document.getElementById("guestView");
+const userView = document.getElementById("userView");
+const userAvatar = document.getElementById("userAvatar");
+const userName = document.getElementById("userName");
+const userEmail = document.getElementById("userEmail");
 
-function saveTasks() {
-  localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
+let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+let currentLanguage = localStorage.getItem(LANGUAGE_KEY) || "uk";
+let editingTaskId = null;
+let lastAnimatedDoneId = null;
+let currentUser = null;
+
+const DONUT_RADIUS = 46;
+const DONUT_CIRCUMFERENCE = 2 * Math.PI * DONUT_RADIUS;
+
+function normalizeTasks(rawTasks) {
+  return (rawTasks || []).map((task) => ({
+    id: task.id,
+    title: task.title || "",
+    day: task.day || "today",
+    status: task.status || "todo",
+    priority: task.priority || "medium",
+    createdAt: task.createdAt || new Date().toISOString(),
+    completedAt: task.completedAt || null
+  }));
 }
 
-function saveHistory() {
-  localStorage.setItem(HISTORY_KEY, JSON.stringify(historyData));
+tasks = normalizeTasks(tasks);
+
+function getUserTasksDocRef(userId) {
+  if (!db || !userId) return null;
+  return doc(db, "users", userId, "data", "tasks");
 }
 
-function getDateKeyFromDate(date) {
-  return date.toISOString().split("T")[0];
-}
+async function loadTasksFromCloud(userId) {
+  if (!isFirebaseConfigured || !db || !userId) return null;
 
-function getTodayKey() {
-  return getDateKeyFromDate(new Date());
-}
+  try {
+    const ref = getUserTasksDocRef(userId);
+    if (!ref) return null;
 
-function getTomorrowKey() {
-  const date = new Date();
-  date.setDate(date.getDate() + 1);
-  return getDateKeyFromDate(date);
-}
+    console.log("Loading tasks from cloud for user:", userId);
 
-function getTaskDateKey(dayType) {
-  if (dayType === "tomorrow") {
-    return getTomorrowKey();
+    const snapshot = await getDoc(ref);
+
+    if (!snapshot.exists()) {
+      console.log("No cloud tasks document yet.");
+      return [];
+    }
+
+    const data = snapshot.data();
+    console.log("Cloud tasks loaded:", data);
+
+    return Array.isArray(data.tasks) ? normalizeTasks(data.tasks) : [];
+  } catch (error) {
+    console.error("Cloud load error:", error);
+    return null;
   }
-  return getTodayKey();
 }
 
-function formatDate(dateString) {
-  const date = new Date(dateString);
-  return date.toLocaleDateString("uk-UA");
-}
+async function saveTasksToCloud() {
+  if (!isFirebaseConfigured || !db || !currentUser?.uid) {
+    console.log("Cloud save skipped:", {
+      isFirebaseConfigured,
+      hasDb: !!db,
+      currentUser: currentUser?.uid || null
+    });
+    return false;
+  }
 
-function getDayLabel(dayType) {
-  if (dayType === "tomorrow") return "На завтра";
-  return "На сьогодні";
-}
+  try {
+    const ref = getUserTasksDocRef(currentUser.uid);
+    if (!ref) return false;
 
-function getDayBadgeClass(dayType) {
-  if (dayType === "tomorrow") return "badge-tomorrow";
-  return "badge-today";
-}
+    console.log("Saving tasks to cloud:", tasks);
 
-function ensureHistoryForDate(dateKey) {
-  if (!historyData[dateKey]) {
-    historyData[dateKey] = {
-      done: 0,
-      progress: 0,
-      notDone: 0
-    };
+    await setDoc(
+      ref,
+      {
+        tasks,
+        updatedAt: new Date().toISOString(),
+        ownerUid: currentUser.uid,
+        ownerEmail: currentUser.email || ""
+      },
+      { merge: true }
+    );
+
+    console.log("Cloud save success");
+    return true;
+  } catch (error) {
+    console.error("Cloud save error:", error);
+    alert("Не вдалося записати задачі у Firestore. Відкрий Console (F12) і скинь мені текст помилки.");
+    return false;
   }
 }
 
-function syncAllHistoryWithTasks() {
-  historyData = {};
+async function saveTasks() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
 
-  tasks.forEach(task => {
-    ensureHistoryForDate(task.date);
+  if (currentUser) {
+    await saveTasksToCloud();
+  }
+}
 
-    if (task.status === "done") {
-      historyData[task.date].done += 1;
-    } else if (task.status === "progress") {
-      historyData[task.date].progress += 1;
-    } else {
-      historyData[task.date].notDone += 1;
+function t(key) {
+  return translations[currentLanguage]?.[key] || key;
+}
+
+function setLanguage(lang) {
+  currentLanguage = lang;
+  localStorage.setItem(LANGUAGE_KEY, lang);
+  document.documentElement.lang = lang;
+  languageSelect.value = lang;
+
+  document.querySelectorAll("[data-i18n]").forEach((element) => {
+    const key = element.dataset.i18n;
+    if (translations[lang] && translations[lang][key]) {
+      element.textContent = translations[lang][key];
     }
   });
 
-  saveHistory();
-}
-
-function getStatusText(status) {
-  if (status === "done") return "Виконано";
-  if (status === "progress") return "В процесі";
-  return "Не виконано";
-}
-
-function getStatusBadgeClass(status) {
-  if (status === "done") return "badge-done";
-  if (status === "progress") return "badge-progress";
-  return "badge-notdone";
-}
-
-function addTask() {
-  const text = taskInput.value.trim();
-
-  if (text === "") {
-    alert("Введи назву задачі");
-    return;
+  if (taskInput) {
+    taskInput.placeholder = t("placeholderTask");
   }
 
-  const selectedDay = taskDaySelect.value;
+  renderAll();
+}
 
-  const newTask = {
+function createTask(title, day, priority) {
+  return {
     id: Date.now(),
-    text: text,
-    status: "notdone",
-    dayType: selectedDay,
-    date: getTaskDateKey(selectedDay),
-    editing: false
+    title: title.trim(),
+    day,
+    priority,
+    status: "todo",
+    createdAt: new Date().toISOString(),
+    completedAt: null
   };
-
-  tasks.push(newTask);
-  taskInput.value = "";
-
-  saveTasks();
-  syncAllHistoryWithTasks();
-  renderTasks();
-  renderCharts();
-  checkAllTasksDoneToday();
 }
 
-function deleteTask(id) {
-  tasks = tasks.filter(task => task.id !== id);
-  saveTasks();
-  syncAllHistoryWithTasks();
-  renderTasks();
-  renderCharts();
-  checkAllTasksDoneToday();
+async function addTask(event) {
+  event.preventDefault();
+
+  const title = taskInput.value.trim();
+  const day = daySelect.value;
+  const priority = prioritySelect.value;
+
+  if (!title) return;
+
+  tasks.unshift(createTask(title, day, priority));
+  await saveTasks();
+  taskForm.reset();
+  renderAll();
 }
 
-function updateTaskStatus(id, newStatus) {
-  tasks = tasks.map(task => {
-    if (task.id === id) {
-      return { ...task, status: newStatus };
+async function updateTaskStatus(taskId, newStatus) {
+  tasks = tasks.map((task) => {
+    if (task.id !== taskId) return task;
+
+    const updatedTask = { ...task, status: newStatus };
+
+    if (newStatus === "done" && task.status !== "done") {
+      updatedTask.completedAt = new Date().toISOString();
+      lastAnimatedDoneId = taskId;
     }
-    return task;
+
+    if (newStatus !== "done") {
+      updatedTask.completedAt = null;
+    }
+
+    return updatedTask;
   });
 
-  saveTasks();
-  syncAllHistoryWithTasks();
-  renderTasks();
-  renderCharts();
-  checkAllTasksDoneToday();
+  await saveTasks();
+  renderAll();
 }
 
-function startEditTask(id) {
-  tasks = tasks.map(task => {
-    if (task.id === id) {
-      return { ...task, editing: true };
-    }
-    return { ...task, editing: false };
-  });
-
-  saveTasks();
-  renderTasks();
+async function deleteTask(taskId) {
+  tasks = tasks.filter((task) => task.id !== taskId);
+  await saveTasks();
+  renderAll();
 }
 
-function cancelEditTask(id) {
-  tasks = tasks.map(task => {
-    if (task.id === id) {
-      return { ...task, editing: false };
-    }
-    return task;
-  });
+function openEditModal(taskId) {
+  const task = tasks.find((item) => item.id === taskId);
+  if (!task) return;
 
-  saveTasks();
-  renderTasks();
+  editingTaskId = taskId;
+  editTaskInput.value = task.title;
+  editDaySelect.value = task.day;
+  editPrioritySelect.value = task.priority;
+  editModal.classList.remove("hidden");
 }
 
-function saveTaskText(id) {
-  const input = document.querySelector(`[data-edit-id="${id}"]`);
+function closeEditModal() {
+  editingTaskId = null;
+  editModal.classList.add("hidden");
+}
 
-  if (!input) return;
+async function saveEditedTask(event) {
+  event.preventDefault();
+  if (!editingTaskId) return;
 
-  const newText = input.value.trim();
+  const newTitle = editTaskInput.value.trim();
+  if (!newTitle) return;
 
-  if (newText === "") {
-    alert("Назва задачі не може бути пустою");
-    return;
-  }
+  tasks = tasks.map((task) =>
+    task.id === editingTaskId
+      ? {
+          ...task,
+          title: newTitle,
+          day: editDaySelect.value,
+          priority: editPrioritySelect.value
+        }
+      : task
+  );
 
-  tasks = tasks.map(task => {
-    if (task.id === id) {
-      return { ...task, text: newText, editing: false };
-    }
-    return task;
-  });
-
-  saveTasks();
-  renderTasks();
+  await saveTasks();
+  closeEditModal();
+  renderAll();
 }
 
 function getFilteredTasks() {
-  let result = [...tasks];
+  const selectedFilter = filterSelect.value;
+  if (selectedFilter === "all") return tasks;
+  return tasks.filter((task) => task.day === selectedFilter);
+}
 
-  if (currentDayFilter !== "all") {
-    result = result.filter(task => task.dayType === currentDayFilter);
-  }
+function getTasksByDay(day) {
+  return tasks.filter((task) => task.day === day);
+}
 
-  if (currentFilter !== "all") {
-    result = result.filter(task => task.status === currentFilter);
-  }
+function getProgressForDay(day) {
+  const dayTasks = getTasksByDay(day);
+  if (dayTasks.length === 0) return 0;
 
-  return result.reverse();
+  const doneCount = dayTasks.filter((task) => task.status === "done").length;
+  return Math.round((doneCount / dayTasks.length) * 100);
+}
+
+function getStatusLabel(status) {
+  if (status === "todo") return t("statusTodo");
+  if (status === "inprogress") return t("statusInProgress");
+  return t("statusDone");
+}
+
+function getDayLabel(day) {
+  return day === "today" ? t("tagToday") : t("tagTomorrow");
+}
+
+function getPriorityLabel(priority) {
+  if (priority === "high") return t("priorityHigh");
+  if (priority === "low") return t("priorityLow");
+  return t("priorityMedium");
+}
+
+function escapeHtml(text) {
+  return text
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
 }
 
 function renderTasks() {
+  const filteredTasks = getFilteredTasks();
   taskList.innerHTML = "";
 
-  const filteredTasks = getFilteredTasks();
-
   if (filteredTasks.length === 0) {
-    taskList.innerHTML = `<p class="empty-text">Немає задач для цього фільтра</p>`;
-    return;
+    emptyState.classList.remove("hidden");
+  } else {
+    emptyState.classList.add("hidden");
   }
 
-  filteredTasks.forEach(task => {
-    const taskItem = document.createElement("div");
-    taskItem.className = "task-item";
+  filteredTasks.forEach((task) => {
+    const li = document.createElement("li");
+    li.className = "task-item";
 
-    const taskTitleContent = task.editing
-      ? `<input class="edit-input" data-edit-id="${task.id}" type="text" value="${task.text}" />`
-      : `<div class="task-title">${task.text}</div>`;
+    if (lastAnimatedDoneId === task.id) {
+      li.classList.add("done-animate");
+      setTimeout(() => {
+        lastAnimatedDoneId = null;
+      }, 900);
+    }
 
-    const actionButtons = task.editing
-      ? `
-        <button class="small-btn save-btn" data-save-id="${task.id}">Зберегти</button>
-        <button class="small-btn" data-cancel-id="${task.id}">Скасувати</button>
-      `
-      : `
-        <button class="small-btn" data-edit-btn-id="${task.id}">Редагувати</button>
-        <button class="small-btn delete-btn" data-delete-id="${task.id}">Видалити</button>
-      `;
+    const titleClass = task.status === "done" ? "task-title done" : "task-title";
 
-    taskItem.innerHTML = `
+    li.innerHTML = `
       <div class="task-top">
-        ${taskTitleContent}
+        <div>
+          <p class="${titleClass}">${escapeHtml(task.title)}</p>
+        </div>
 
-        <div class="task-badges">
-          <div class="task-badge ${getDayBadgeClass(task.dayType)}">${getDayLabel(task.dayType)}</div>
-          <div class="task-badge ${getStatusBadgeClass(task.status)}">${getStatusText(task.status)}</div>
+        <div class="task-meta">
+          <span class="tag">${getDayLabel(task.day)}</span>
+          <span class="tag priority-${task.priority}">${getPriorityLabel(task.priority)}</span>
+          <span class="tag">${getStatusLabel(task.status)}</span>
         </div>
       </div>
 
-      <div class="task-bottom">
-        <div class="task-left-controls">
-          <select data-id="${task.id}" class="status-select">
-            <option value="done" ${task.status === "done" ? "selected" : ""}>Виконано</option>
-            <option value="progress" ${task.status === "progress" ? "selected" : ""}>В процесі</option>
-            <option value="notdone" ${task.status === "notdone" ? "selected" : ""}>Не виконано</option>
-          </select>
+      <div class="task-actions">
+        <select class="status-select" data-id="${task.id}">
+          <option value="todo" ${task.status === "todo" ? "selected" : ""}>${t("statusTodo")}</option>
+          <option value="inprogress" ${task.status === "inprogress" ? "selected" : ""}>${t("statusInProgress")}</option>
+          <option value="done" ${task.status === "done" ? "selected" : ""}>${t("statusDone")}</option>
+        </select>
 
-          <div class="task-buttons">
-            ${actionButtons}
-          </div>
-        </div>
-
-        <div class="task-date">${formatDate(task.date)}</div>
+        <button type="button" class="edit-btn" data-edit-id="${task.id}">${t("editBtn")}</button>
+        <button type="button" class="delete-btn" data-delete-id="${task.id}">${t("deleteBtn")}</button>
       </div>
     `;
 
-    taskList.appendChild(taskItem);
+    taskList.appendChild(li);
   });
 
-  document.querySelectorAll(".status-select").forEach(select => {
-    select.addEventListener("change", function () {
-      const taskId = Number(this.dataset.id);
-      updateTaskStatus(taskId, this.value);
+  document.querySelectorAll(".status-select").forEach((select) => {
+    select.addEventListener("change", async (event) => {
+      const taskId = Number(event.target.dataset.id);
+      await updateTaskStatus(taskId, event.target.value);
     });
   });
 
-  document.querySelectorAll("[data-delete-id]").forEach(button => {
-    button.addEventListener("click", function () {
-      const taskId = Number(this.dataset.deleteId);
-      deleteTask(taskId);
+  document.querySelectorAll(".delete-btn").forEach((button) => {
+    button.addEventListener("click", async (event) => {
+      const taskId = Number(event.target.dataset.deleteId);
+      await deleteTask(taskId);
     });
   });
 
-  document.querySelectorAll("[data-edit-btn-id]").forEach(button => {
-    button.addEventListener("click", function () {
-      const taskId = Number(this.dataset.editBtnId);
-      startEditTask(taskId);
-    });
-  });
-
-  document.querySelectorAll("[data-save-id]").forEach(button => {
-    button.addEventListener("click", function () {
-      const taskId = Number(this.dataset.saveId);
-      saveTaskText(taskId);
-    });
-  });
-
-  document.querySelectorAll("[data-cancel-id]").forEach(button => {
-    button.addEventListener("click", function () {
-      const taskId = Number(this.dataset.cancelId);
-      cancelEditTask(taskId);
-    });
-  });
-
-  document.querySelectorAll(".edit-input").forEach(input => {
-    input.addEventListener("keydown", function (event) {
-      if (event.key === "Enter") {
-        const taskId = Number(this.dataset.editId);
-        saveTaskText(taskId);
-      }
+  document.querySelectorAll(".edit-btn").forEach((button) => {
+    button.addEventListener("click", (event) => {
+      const taskId = Number(event.target.dataset.editId);
+      openEditModal(taskId);
     });
   });
 }
 
-function renderDonutForDate(dateKey, centerLabelText) {
-  ensureHistoryForDate(dateKey);
+function updateHeroStats() {
+  const todayDone = tasks.filter(
+    (task) => task.day === "today" && task.status === "done"
+  ).length;
 
-  const done = historyData[dateKey].done;
-  const progress = historyData[dateKey].progress;
-  const notDone = historyData[dateKey].notDone;
+  const activeCount = tasks.filter((task) => task.status !== "done").length;
+  const todayProgress = getProgressForDay("today");
+  const streakData = calculateStreakData();
 
-  doneCount.textContent = done;
-  progressCount.textContent = progress;
-  notDoneCount.textContent = notDone;
-  chartCenterLabel.textContent = centerLabelText;
+  progressFill.style.width = `${todayProgress}%`;
+  progressText.textContent = `${todayProgress}%`;
 
-  const total = done + progress + notDone;
+  heroDoneToday.textContent = todayDone;
+  heroActiveTasks.textContent = activeCount;
+  heroProgressPercent.textContent = `${todayProgress}%`;
+  heroStreak.textContent = streakData.current;
+  todayCount.textContent = getTasksByDay("today").length;
+  tomorrowCount.textContent = getTasksByDay("tomorrow").length;
+}
 
-  if (total === 0) {
-    donutChart.style.background = `conic-gradient(#2b2b2b 0deg 360deg)`;
-    chartPercent.textContent = "0%";
-    return;
+function setDonutProgress(circleEl, percent) {
+  const offset = DONUT_CIRCUMFERENCE - (percent / 100) * DONUT_CIRCUMFERENCE;
+  circleEl.style.strokeDasharray = DONUT_CIRCUMFERENCE;
+  circleEl.style.strokeDashoffset = offset;
+}
+
+function renderDonuts() {
+  const todayProgress = getProgressForDay("today");
+  const tomorrowProgress = getProgressForDay("tomorrow");
+
+  setDonutProgress(todayDonutProgress, todayProgress);
+  setDonutProgress(tomorrowDonutProgress, tomorrowProgress);
+
+  todayDonutCenter.textContent = `${todayProgress}%`;
+  tomorrowDonutCenter.textContent = `${tomorrowProgress}%`;
+  todayDonutLabel.textContent = `${todayProgress}%`;
+  tomorrowDonutLabel.textContent = `${tomorrowProgress}%`;
+}
+
+function startOfDay(date) {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
+function formatLocalDate(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getCompletedCountByDate() {
+  const map = {};
+
+  tasks.forEach((task) => {
+    if (task.status === "done" && task.completedAt) {
+      const key = formatLocalDate(new Date(task.completedAt));
+      map[key] = (map[key] || 0) + 1;
+    }
+  });
+
+  return map;
+}
+
+function calculateStreakData() {
+  const completedMap = getCompletedCountByDate();
+  const activeDates = Object.keys(completedMap).sort();
+
+  let current = 0;
+  let best = 0;
+  let temp = 0;
+
+  if (activeDates.length > 0) {
+    let previousDate = null;
+
+    activeDates.forEach((dateStr) => {
+      const currentDate = startOfDay(new Date(dateStr));
+
+      if (!previousDate) {
+        temp = 1;
+      } else {
+        const diffDays = Math.round((currentDate - previousDate) / 86400000);
+        temp = diffDays === 1 ? temp + 1 : 1;
+      }
+
+      if (temp > best) best = temp;
+      previousDate = currentDate;
+    });
+
+    const today = startOfDay(new Date());
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+
+    let cursor = today;
+    while (completedMap[formatLocalDate(cursor)]) {
+      current += 1;
+      cursor = new Date(cursor);
+      cursor.setDate(cursor.getDate() - 1);
+    }
+
+    if (
+      current === 0 &&
+      completedMap[formatLocalDate(yesterday)] &&
+      !completedMap[formatLocalDate(today)]
+    ) {
+      cursor = yesterday;
+      while (completedMap[formatLocalDate(cursor)]) {
+        current += 1;
+        cursor = new Date(cursor);
+        cursor.setDate(cursor.getDate() - 1);
+      }
+    }
   }
 
-  const doneDeg = (done / total) * 360;
-  const progressDeg = (progress / total) * 360;
-  const notDoneDeg = (notDone / total) * 360;
-  const percent = Math.round((done / total) * 100);
-
-  chartPercent.textContent = `${percent}%`;
-
-  donutChart.style.background = `
-    conic-gradient(
-      #22c55e 0deg ${doneDeg}deg,
-      #3b82f6 ${doneDeg}deg ${doneDeg + progressDeg}deg,
-      #ef4444 ${doneDeg + progressDeg}deg ${doneDeg + progressDeg + notDoneDeg}deg
-    )
-  `;
+  return {
+    current,
+    best,
+    activeDays: activeDates.length
+  };
 }
 
-function getLast7Days() {
-  const days = [];
-  const today = new Date();
+function renderWeekBars() {
+  weekBars.innerHTML = "";
+  const completedMap = getCompletedCountByDate();
 
-  for (let i = 6; i >= 0; i--) {
-    const date = new Date();
+  const labels = [
+    t("weekDayShort1"),
+    t("weekDayShort2"),
+    t("weekDayShort3"),
+    t("weekDayShort4"),
+    t("weekDayShort5"),
+    t("weekDayShort6"),
+    t("weekDayShort7")
+  ];
+
+  const today = startOfDay(new Date());
+  const currentDay = today.getDay();
+  const mondayOffset = currentDay === 0 ? -6 : 1 - currentDay;
+  const monday = new Date(today);
+  monday.setDate(today.getDate() + mondayOffset);
+
+  const values = [];
+
+  for (let i = 0; i < 7; i += 1) {
+    const date = new Date(monday);
+    date.setDate(monday.getDate() + i);
+    const key = formatLocalDate(date);
+    values.push(completedMap[key] || 0);
+  }
+
+  const max = Math.max(...values, 1);
+
+  values.forEach((value, index) => {
+    const percent = Math.max((value / max) * 100, value > 0 ? 10 : 4);
+
+    const item = document.createElement("div");
+    item.className = "bar-item";
+    item.innerHTML = `
+      <div class="bar-track">
+        <div class="bar-fill" style="height:${percent}%"></div>
+      </div>
+      <small>${labels[index]}</small>
+      <span>${value}</span>
+    `;
+    weekBars.appendChild(item);
+  });
+}
+
+function renderMonthBars() {
+  monthBars.innerHTML = "";
+  const completedMap = getCompletedCountByDate();
+  const now = startOfDay(new Date());
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+  const buckets = [0, 0, 0, 0];
+
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = new Date(year, month, day);
+    const key = formatLocalDate(date);
+    const count = completedMap[key] || 0;
+
+    if (day <= 7) buckets[0] += count;
+    else if (day <= 14) buckets[1] += count;
+    else if (day <= 21) buckets[2] += count;
+    else buckets[3] += count;
+  }
+
+  const labels = [
+    t("monthWeek1"),
+    t("monthWeek2"),
+    t("monthWeek3"),
+    t("monthWeek4")
+  ];
+
+  const max = Math.max(...buckets, 1);
+
+  buckets.forEach((value, index) => {
+    const percent = Math.max((value / max) * 100, value > 0 ? 10 : 4);
+
+    const item = document.createElement("div");
+    item.className = "bar-item";
+    item.innerHTML = `
+      <div class="bar-track">
+        <div class="bar-fill" style="height:${percent}%"></div>
+      </div>
+      <small>${labels[index]}</small>
+      <span>${value}</span>
+    `;
+    monthBars.appendChild(item);
+  });
+}
+
+function renderCalendarModal() {
+  calendarGrid.innerHTML = "";
+  const completedMap = getCompletedCountByDate();
+  const streakData = calculateStreakData();
+
+  calendarCurrentStreak.textContent = streakData.current;
+  calendarBestStreak.textContent = streakData.best;
+  calendarActiveDays.textContent = streakData.activeDays;
+
+  const today = startOfDay(new Date());
+
+  for (let i = 29; i >= 0; i -= 1) {
+    const date = new Date(today);
     date.setDate(today.getDate() - i);
 
-    days.push({
-      key: getDateKeyFromDate(date),
-      label: date.toLocaleDateString("uk-UA", { weekday: "short" })
-    });
-  }
+    const key = formatLocalDate(date);
+    const completed = completedMap[key] || 0;
 
-  return days;
-}
+    let levelClass = "";
+    if (completed >= 4) levelClass = "level-3";
+    else if (completed >= 2) levelClass = "level-2";
+    else if (completed >= 1) levelClass = "level-1";
 
-function buildBarChart(dataArray) {
-  barChart.innerHTML = "";
-
-  let maxValue = 1;
-
-  dataArray.forEach(item => {
-    const total = item.done + item.notDone;
-    if (total > maxValue) {
-      maxValue = total;
-    }
-  });
-
-  dataArray.forEach(item => {
-    const doneHeight = item.done === 0 ? 6 : Math.max((item.done / maxValue) * 260, 12);
-    const notDoneHeight = item.notDone === 0 ? 6 : Math.max((item.notDone / maxValue) * 260, 12);
-
-    const group = document.createElement("div");
-    group.className = "bar-group";
-
-    group.innerHTML = `
-      <div class="bars">
-        <div class="bar bar-done" style="height: ${doneHeight}px" title="Виконано: ${item.done}"></div>
-        <div class="bar bar-notdone" style="height: ${notDoneHeight}px" title="Не виконано: ${item.notDone}"></div>
-      </div>
-      <div class="bar-label">${item.label}</div>
+    const dayBox = document.createElement("div");
+    dayBox.className = `calendar-day ${levelClass}`;
+    dayBox.innerHTML = `
+      <strong>${String(date.getDate()).padStart(2, "0")}.${String(date.getMonth() + 1).padStart(2, "0")}</strong>
+      <span>${completed > 0 ? `${completed} ${t("completedTasksText")}` : t("noDoneText")}</span>
     `;
 
-    barChart.appendChild(group);
+    calendarGrid.appendChild(dayBox);
+  }
+}
+
+function openCalendarModal() {
+  renderCalendarModal();
+  calendarModal.classList.remove("hidden");
+}
+
+function closeCalendarModal() {
+  calendarModal.classList.add("hidden");
+}
+
+function initCookieBanner() {
+  const accepted = localStorage.getItem(COOKIE_KEY);
+  if (!accepted) {
+    cookieBanner.classList.remove("hidden");
+  }
+
+  acceptCookiesBtn.addEventListener("click", () => {
+    localStorage.setItem(COOKIE_KEY, "true");
+    cookieBanner.classList.add("hidden");
   });
 }
 
-function renderWeekChart() {
-  const last7Days = getLast7Days();
-
-  const data = last7Days.map(day => {
-    const dayInfo = historyData[day.key] || { done: 0, progress: 0, notDone: 0 };
-
-    return {
-      label: day.label,
-      done: dayInfo.done,
-      notDone: dayInfo.progress + dayInfo.notDone
-    };
-  });
-
-  buildBarChart(data);
-}
-
-function renderCharts() {
-  if (currentChart === "today") {
-    donutChartBox.classList.remove("hidden");
-    barChartBox.classList.add("hidden");
-    renderDonutForDate(getTodayKey(), "сьогодні");
+async function handleGoogleSignIn() {
+  if (!isFirebaseConfigured || !auth || !provider) {
+    alert("Firebase ще не налаштований. Спочатку встав свої ключі в firebase-config.js");
     return;
   }
 
-  if (currentChart === "tomorrow") {
-    donutChartBox.classList.remove("hidden");
-    barChartBox.classList.add("hidden");
-    renderDonutForDate(getTomorrowKey(), "завтра");
+  try {
+    await signInWithPopup(auth, provider);
+  } catch (error) {
+    console.error("Google sign-in error:", error);
+    alert("Помилка Google входу. Перевір Firebase setup.");
+  }
+}
+
+async function handleSignOut() {
+  if (!auth) return;
+
+  try {
+    await signOut(auth);
+  } catch (error) {
+    console.error("Sign out error:", error);
+  }
+}
+
+function updateAuthUI(user) {
+  currentUser = user;
+
+  if (user) {
+    guestView.classList.add("hidden");
+    userView.classList.remove("hidden");
+
+    userName.textContent = user.displayName || "Google User";
+    userEmail.textContent = user.email || "";
+    userAvatar.src = user.photoURL || "";
+    userAvatar.alt = user.displayName || "User avatar";
+  } else {
+    guestView.classList.remove("hidden");
+    userView.classList.add("hidden");
+
+    userName.textContent = "User";
+    userEmail.textContent = "";
+    userAvatar.removeAttribute("src");
+    userAvatar.alt = "User avatar";
+  }
+}
+
+function initAuth() {
+  if (!isFirebaseConfigured || !auth) {
+    console.log("Firebase not configured yet. Auth disabled.");
     return;
   }
 
-  donutChartBox.classList.add("hidden");
-  barChartBox.classList.remove("hidden");
-  renderWeekChart();
-}
+  onAuthStateChanged(auth, async (user) => {
+    updateAuthUI(user);
 
-function showToast() {
-  toast.classList.add("show");
+    if (user) {
+      console.log("Auth user:", user.uid, user.email);
 
-  clearTimeout(toastTimeout);
+      const cloudTasks = await loadTasksFromCloud(user.uid);
 
-  toastTimeout = setTimeout(() => {
-    toast.classList.remove("show");
-  }, 7000);
-}
+      if (cloudTasks && cloudTasks.length > 0) {
+        tasks = cloudTasks;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+        console.log("Using cloud tasks");
+      } else if (tasks.length > 0) {
+        console.log("No cloud tasks. Uploading local tasks...");
+        await saveTasksToCloud();
+      } else {
+        console.log("No local tasks and no cloud tasks yet. Creating empty cloud doc...");
+        await saveTasksToCloud();
+      }
 
-function checkAllTasksDoneToday() {
-  const todayTasks = tasks.filter(task => task.dayType === "today");
-
-  if (todayTasks.length === 0) {
-    return;
-  }
-
-  const allDone = todayTasks.every(task => task.status === "done");
-  const toastShownKey = `toastShown-${getTodayKey()}`;
-
-  if (allDone) {
-    const alreadyShown = localStorage.getItem(toastShownKey);
-
-    if (!alreadyShown) {
-      showToast();
-      localStorage.setItem(toastShownKey, "true");
+      renderAll();
+      return;
     }
-  } else {
-    localStorage.removeItem(toastShownKey);
+
+    tasks = normalizeTasks(JSON.parse(localStorage.getItem(STORAGE_KEY)) || []);
+    renderAll();
+  });
+}
+
+function renderAll() {
+  renderTasks();
+  updateHeroStats();
+  renderDonuts();
+  renderWeekBars();
+  renderMonthBars();
+}
+
+function initEvents() {
+  taskForm.addEventListener("submit", addTask);
+  filterSelect.addEventListener("change", renderTasks);
+
+  languageSelect.addEventListener("change", (event) => {
+    setLanguage(event.target.value);
+  });
+
+  closeEditModalBtn.addEventListener("click", closeEditModal);
+  editTaskForm.addEventListener("submit", saveEditedTask);
+
+  document.querySelectorAll("[data-close-modal='true']").forEach((el) => {
+    el.addEventListener("click", closeEditModal);
+  });
+
+  openCalendarBtn.addEventListener("click", openCalendarModal);
+  openCalendarBtn.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openCalendarModal();
+    }
+  });
+
+  closeCalendarModalBtn.addEventListener("click", closeCalendarModal);
+
+  document.querySelectorAll("[data-close-calendar='true']").forEach((el) => {
+    el.addEventListener("click", closeCalendarModal);
+  });
+
+  if (googleSignInBtn) {
+    googleSignInBtn.addEventListener("click", handleGoogleSignIn);
+  }
+
+  if (signOutBtn) {
+    signOutBtn.addEventListener("click", handleSignOut);
   }
 }
 
-function switchMobileScreen(screenName) {
-  if (window.innerWidth > 768) {
-    return;
-  }
-
-  if (screenName === "tasks") {
-    tasksSection.classList.add("active-screen");
-    chartsSection.classList.remove("active-screen");
-  }
-
-  if (screenName === "charts") {
-    chartsSection.classList.add("active-screen");
-    tasksSection.classList.remove("active-screen");
-  }
-
-  bottomNavButtons.forEach(button => button.classList.remove("active"));
-  document.querySelector(`[data-screen="${screenName}"]`).classList.add("active");
+function init() {
+  initEvents();
+  initCookieBanner();
+  initAuth();
+  setLanguage(currentLanguage);
+  renderAll();
 }
 
-function handleResize() {
-  if (window.innerWidth > 768) {
-    tasksSection.classList.add("active-screen");
-    chartsSection.classList.add("active-screen");
-  } else {
-    const activeButton = document.querySelector(".bottom-nav-btn.active");
-    const activeScreen = activeButton ? activeButton.dataset.screen : "tasks";
-    switchMobileScreen(activeScreen);
-  }
-}
-
-filterButtons.forEach(button => {
-  button.addEventListener("click", function () {
-    filterButtons.forEach(btn => btn.classList.remove("active"));
-    this.classList.add("active");
-    currentFilter = this.dataset.filter;
-    renderTasks();
-  });
-});
-
-dayFilterButtons.forEach(button => {
-  button.addEventListener("click", function () {
-    dayFilterButtons.forEach(btn => btn.classList.remove("active"));
-    this.classList.add("active");
-    currentDayFilter = this.dataset.dayFilter;
-    renderTasks();
-  });
-});
-
-tabButtons.forEach(button => {
-  button.addEventListener("click", function () {
-    tabButtons.forEach(btn => btn.classList.remove("active"));
-    this.classList.add("active");
-    currentChart = this.dataset.chart;
-    renderCharts();
-  });
-});
-
-bottomNavButtons.forEach(button => {
-  button.addEventListener("click", function () {
-    switchMobileScreen(this.dataset.screen);
-  });
-});
-
-addTaskBtn.addEventListener("click", addTask);
-
-taskInput.addEventListener("keydown", function (event) {
-  if (event.key === "Enter") {
-    addTask();
-  }
-});
-
-window.addEventListener("resize", handleResize);
-
-syncAllHistoryWithTasks();
-renderTasks();
-renderCharts();
-checkAllTasksDoneToday();
-handleResize();
+init();
